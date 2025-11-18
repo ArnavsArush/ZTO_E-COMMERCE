@@ -1,0 +1,91 @@
+-- TEST RUN
+SELECT * FROM zepto ORDER BY sku_id;
+
+--EXLORING DATA
+WITH Unique_cat AS(SELECT DISTINCT category FROM zepto)
+SELECT COUNT(category) FROM Unique_cat;
+--UNIQUE CATEGORIES= 14
+
+--FINDING NULL VALUES
+SELECT * FROM zepto WHERE mrp= 0 OR discountedsellingprice= 0;
+/* sku_id 3607 has null values in mrp and 
+discountedsellingprice HENCE SHOULD BE REMOVED */
+DELETE FROM zepto WHERE mrp= 0; 
+
+/* In row one 1000 Gms of Onions are priced at 2500/-
+which is not logical, hence considering it as PAISE and coverting it into RUPEES */
+UPDATE zepto
+SET mrp= mrp/100.0, discountedsellingprice= discountedsellingprice/100.0;
+
+-- ANALYSIS
+--Q1 Find top 10 best products for customers as per discount percentage
+SELECT DISTINCT name, mrp, discountpercent, discountedsellingprice FROM zepto
+ORDER BY discountpercent DESC
+LIMIT 10;
+
+--Q2 Find the category which has maximum DISTINCT products listed
+SELECT COUNT(DISTINCT name) AS Product_count, category FROM zepto
+GROUP BY category
+ORDER BY Product_count DESC;
+--TESTING IF ABOVE QUERY IS CORRECT
+SELECT DISTINCT(name) FROM zepto
+WHERE category= 'Beverages';
+-- THE RESULTS MATCH FOR BOTH QUERIES, DISTINCT BEVERAGE COUNT=122
+
+--Q3 WHAT ARE THE PRODUCTS WITH HIGH MRP BUT OUT OF STOCK
+SELECT DISTINCT name, mrp FROM zepto
+WHERE outofstock= 'TRUE'
+ORDER BY mrp DESC
+LIMIT 10;  
+
+--Q4 CALCULATE ESTIMATED REVENUE FOR EACH CATEGORY AND ALSO TOTAL_ESTIMATED_REVENUE
+SELECT category, SUM(discountedsellingprice * availablequantity) AS Estimated_Revenue 
+FROM zepto
+GROUP BY category
+ORDER BY Estimated_Revenue DESC;-- CATEGORY WISE ESTIMATED REVENUE
+
+WITH EST_REVENUE_CAT AS(SELECT category, SUM(discountedsellingprice * availablequantity) AS Estimated_Revenue 
+FROM zepto
+GROUP BY category
+ORDER BY Estimated_Revenue DESC)
+SELECT SUM(Estimated_Revenue) AS Total_Revenue FROM EST_REVENUE_CAT;
+--Total Estimated Revenue
+
+--Q5 FIND ALL PRODUCTS WITH HIGH MRP AND LOW DISCOUNT PERCENTAGE
+SELECT DISTINCT name, mrp, discountpercent FROM zepto
+WHERE discountpercent < 10
+ORDER BY mrp DESC; 
+
+/* IT IS OBSERVED THAT MANY PRODUCTS HAVE 0% DISCOUNT*/
+-- Q6 FINDING PRODUCTS WITH 0% DISCOUNT
+SELECT DISTINCT name, mrp, discountpercent FROM zepto
+WHERE discountpercent= 0
+ORDER BY mrp DESC;
+
+--Q7 IDENTIFY TOP 10 CATEGORIES OFFERING HIGHEST AVERAGE DISCOUNT PERCENTAGE
+SELECT category, ROUND (AVG (discountpercent),2) AS Avg_Discount FROM zepto
+GROUP BY category
+ORDER BY Avg_Discount DESC
+LIMIT 10;
+
+--Q8 Find price per gram for products above 100gms and sort by best value
+SELECT DISTINCT name, discountedsellingprice, weightingms, ROUND((discountedsellingprice/weightingms),4) AS Price_per_Gm 
+FROM zepto
+WHERE weightingms > 100
+ORDER BY Price_per_Gm ASC;
+
+--Q9 GROUP PRODUCTS INTO QUANT_CATEGORIES BASED ON AVAILABLE QUANTITY
+SELECT AVG(availablequantity) FROM zepto;
+
+SELECT DISTINCT name, CASE 
+    WHEN availablequantity>4 THEN 'high_stock'
+    WHEN availablequantity<4 THEN 'low_stock'
+    ELSE 'medium_stock'
+END AS Quant_Category
+FROM zepto;
+
+--Q10 FIND TOTAL AVAILABLE QUANTITY PER CATEGORY
+SELECT category, SUM(availablequantity) AS Total_Available_Quantity 
+FROM zepto
+GROUP BY category
+ORDER BY Total_Available_Quantity DESC;
